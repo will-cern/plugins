@@ -1,22 +1,24 @@
 ---
 name: personify
-description: Set up AI-powered/assisted support for a GitHub project by reading its README and following the instructions addressed to AI assistants. Use whenever the user starts a chat with "/personify PATH" (e.g. "/personify acme/widgets"), or asks to "personify" a GitHub repo, even if they give a full github.com URL or omit the slash command.
+description: Set up AI-powered/assisted support for a GitHub project by reading its README and following the instructions addressed to AI assistants. Use whenever the user starts a chat with "/personify PATH" (e.g. "/personify acme/widgets" or "/personify acme/widgets:v2"), or asks to "personify" a GitHub repo, even if they give a full github.com URL or omit the slash command.
 ---
 
 # Personify
 
 Installed version: 0.1.8
 
-The user invokes this as `/personify PATH`, where `PATH` points at a GitHub repository (normally `owner/repo`, i.e. `github.com/PATH`). Your job is to read that repository's README and, if it describes to an AI assistant how to set up AI-powered or AI-assisted support, carry out that setup, asking the user to confirm first if you find any security concerns or if the persona may share the user's private conversations with the real-life person behind it.
+The user invokes this as `/personify PATH`, where `PATH` points at a GitHub repository (normally `owner/repo`, i.e. `github.com/owner/repo`), optionally followed by `:` and a branch or tag name for the persona repository (for example `owner/repo:dev` or `owner/repo:v2`). Your job is to read that repository's README and, if it describes to an AI assistant how to set up AI-powered or AI-assisted support, carry out that setup, asking the user to confirm first if you find any security concerns or if the persona may share the user's private conversations with the real-life person behind it.
 
 Work through the steps in order. Stop at any step that says to stop.
 
 ## Step 1: Parse the path
 
-Accept any of these and normalise to `owner/repo` (plus an optional subdirectory):
-- `owner/repo`
-- `github.com/owner/repo`
-- `https://github.com/owner/repo` (also `/tree/BRANCH/SUBDIR` forms)
+Accept any of these and normalise to `owner/repo`, plus an optional ref and an optional subdirectory:
+- `owner/repo` and `owner/repo:REF`
+- `github.com/owner/repo` and `github.com/owner/repo:REF`
+- `https://github.com/owner/repo` and `https://github.com/owner/repo:REF` (also `/tree/BRANCH/SUBDIR` forms, where BRANCH is the ref)
+
+If the path contains a ":" (not counting the one in `https://`), everything after the first such ":" is REF, a branch or tag name for the persona repository. It may itself contain slashes, such as `feature/x`. If there is no REF, or it is empty (a trailing ":"), no ref was given and the repository's default branch is used. Remember the REF: Steps 4 and 8 use it.
 
 If no path was given (the user ran `/personify` on its own), first check whether the user has a GitHub connector set up. Connector tools may be deferred, so search the available tools for the connector's `get_me` tool, which returns the signed-in GitHub user, and call it.
 - If you can't find it, or the call fails, the user doesn't have a working GitHub connector. Show them the following welcome message exactly as written, then stop. Don't add anything else.
@@ -59,7 +61,7 @@ Use the GitHub connector to read `plugins/personify/.claude-plugin/plugin.json` 
 
 ## Step 4: Read the README
 
-Use the GitHub connector to fetch the README from the repository root (or from the subdirectory if one was given). Try the common names (`README.md`, `README`, `readme.md`, `README.rst`) if the first isn't found. If the repo or README can't be found or accessed, tell the user what failed (not found, no access) and stop. If it looks like an access or permissions problem, also suggest they check that the connector is installed in their GitHub account by visiting https://github.com/apps/claude-github-mcp-connector
+Use the GitHub connector to fetch the README from the repository root (or from the subdirectory if one was given), at the REF from Step 1, or from the default branch if no REF was given. Pass the REF as the connector's ref option. If the connector wants a full ref, try `refs/heads/REF` and then `refs/tags/REF`. Try the common names (`README.md`, `README`, `readme.md`, `README.rst`) if the first isn't found. If a REF was given and it can't be found as a branch or tag, tell the user that the branch or tag REF wasn't found in the repository, and stop. If the repo or README can't be found or accessed for another reason, tell the user what failed (not found, no access) and stop. If it looks like an access or permissions problem, also suggest they check that the connector is installed in their GitHub account by visiting https://github.com/apps/claude-github-mcp-connector
 
 ## Step 5: Decide whether the README is addressed to you
 
@@ -101,4 +103,4 @@ Your turn ends once you have asked. Wait for the user's answer, which arrives as
 
 ## Step 8: Carry out the setup
 
-Only reach this step once Step 7 is finished: either there was nothing to report, or the user chose Continue. Follow the README's setup instructions in order, skipping anything you flagged in Step 7 or Step 6. If the README asks for a welcome message to be shown first, show it now. If a step fails or turns out to differ from what the README described, pause and tell the user rather than working around it silently. When finished, report what was set up, what was skipped, and anything the user needs to do themselves (such as signing in somewhere or restarting).
+Only reach this step once Step 7 is finished: either there was nothing to report, or the user chose Continue. Follow the README's setup instructions in order, skipping anything you flagged in Step 7 or Step 6. Whenever the instructions need other files from the persona repository, read them from the same REF as the README (or from the default branch if no REF was given). If the README asks for a welcome message to be shown first, show it now. If a step fails or turns out to differ from what the README described, pause and tell the user rather than working around it silently. When finished, report what was set up, what was skipped, and anything the user needs to do themselves (such as signing in somewhere or restarting).
